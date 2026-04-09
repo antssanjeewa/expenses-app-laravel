@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Expense;
+use App\Models\Account;
+use App\Models\Category;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -117,15 +119,17 @@ class ExpenseController extends Controller
             'expenses' => $latestExpenses,
             'filters' => array_merge($request->only(['category', 'search', 'period', 'date']), [
                 'date' => $anchorDate->toDateString(),
-                'display_label' => match ($period) {
-                    'week' => 'Week of '.$startDate->format('M d'),
-                    'year' => $startDate->format('Y'),
-                    'month' => $startDate->format('F Y'),
-                    default => $startDate->format('F Y'),
-                },
-            ]),
-        ]);
-    }
+                    'display_label' => match ($period) {
+                        'week' => 'Week of '.$startDate->format('M d'),
+                        'year' => $startDate->format('Y'),
+                        'month' => $startDate->format('F Y'),
+                        default => $startDate->format('F Y'),
+                    },
+                ]),
+                'allCategories' => Category::all(),
+                'allAccounts' => Account::all(),
+            ]);
+        }
 
     public function history(Request $request): Response
     {
@@ -152,7 +156,8 @@ class ExpenseController extends Controller
         return Inertia::render('Expenses/Index', [
             'expenses' => $expenses,
             'filters' => $request->only(['category', 'search', 'start_date', 'end_date']),
-            'categories' => Expense::distinct()->pluck('category'),
+            'categories' => Category::all(),
+            'accounts' => Account::all(),
         ]);
     }
 }

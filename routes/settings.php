@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Settings\AccountController;
+use App\Http\Controllers\Settings\CategoryController;
+use App\Http\Controllers\Settings\LabelController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth'])->group(function () {
@@ -21,4 +24,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/Appearance')->name('appearance.edit');
+
+    Route::resource('settings/accounts', AccountController::class)
+        ->names('accounts')
+        ->except(['show']);
+    Route::resource('settings/categories', CategoryController::class)
+        ->names('categories')
+        ->except(['show']);
+    Route::resource('settings/labels', LabelController::class)
+        ->names('labels')
+        ->except(['show']);
 });

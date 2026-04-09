@@ -13,6 +13,8 @@ class Expense extends Model
     protected $fillable = [
         'account',
         'category',
+        'account_id',
+        'category_id',
         'currency',
         'amount',
         'ref_currency_amount',
@@ -31,6 +33,21 @@ class Expense extends Model
         'ref_currency_amount' => 'decimal:2',
         'transfer' => 'boolean',
     ];
+
+    public function accountRelation()
+    {
+        return $this->belongsTo(Account::class, 'account_id');
+    }
+
+    public function categoryRelation()
+    {
+        return $this->belongsTo(Category::class, 'category_id');
+    }
+
+    public function userLabels()
+    {
+        return $this->belongsToMany(Label::class, 'expense_label');
+    }
 
     public function scopeMonthly($query, $month)
     {

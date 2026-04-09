@@ -152,8 +152,8 @@ const exportData = () => {
                         class="bg-card border-border rounded-xl text-sm px-4 py-2.5 focus:ring-2 focus:ring-indigo-500 transition-all font-medium text-foreground min-w-[180px]"
                     >
                         <option value="">All Categories</option>
-                        <option v-for="cat in categories" :key="cat" :value="cat">
-                            {{ cat }}
+                        <option v-for="cat in categories" :key="cat.id" :value="cat.name">
+                            {{ cat.name }}
                         </option>
                     </select>
                 </div>
