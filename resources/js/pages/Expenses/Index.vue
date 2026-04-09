@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { ref, watch, computed } from 'vue';
 import { useDebounceFn } from '@vueuse/core';
 import { 
     Search, 
     Filter,
     ChevronLeft,
+    ChevronRight,
     Download,
     Plus,
-    Trash2
+    Trash2,
+    Upload,
+    FileSpreadsheet,
+    CheckCircle2
 } from 'lucide-vue-next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,8 +49,10 @@ interface Props {
     filters: {
         category?: string;
         search?: string;
-        start_date?: string;
-        end_date?: string;
+        period?: string;
+        date?: string;
+        display_label?: string;
+        account?: string;
     };
     categories: Category[];
     accounts: Account[];
@@ -56,9 +62,31 @@ const props = defineProps<Props>();
 
 const search = ref(props.filters.search || '');
 const category = ref(props.filters.category || '');
-const startDate = ref(props.filters.start_date || '');
-const endDate = ref(props.filters.end_date || '');
+const account = ref(props.filters.account || '');
+const anchorDate = ref(props.filters.date || '');
+const period = ref(props.filters.period || 'month');
 const isDialogOpen = ref(false);
+const isImportDialogOpen = ref(false);
+const importForm = useForm<{ csv_file: File | null }>({ csv_file: null });
+const isDragging = ref(false);
+const page = usePage();
+const flashSuccess = computed(() => (page.props as any).flash?.success);
+
+const setPeriod = (p: string) => {
+    period.value = p;
+};
+
+const movePeriod = (direction: number) => {
+    const date = new Date(anchorDate.value);
+    if (period.value === 'month') {
+        date.setMonth(date.getMonth() + direction);
+    } else if (period.value === 'week') {
+        date.setDate(date.getDate() + (direction * 7));
+    } else if (period.value === 'year') {
+        date.setFullYear(date.getFullYear() + direction);
+    }
+    anchorDate.value = date.toISOString().split('T')[0];
+};
 
 const form = useForm({
     account_id: '',
@@ -92,12 +120,38 @@ const deleteExpense = (id: number) => {
     }
 };
 
+const handleFileSelect = (event: Event) => {
+    const target = event.target as HTMLInputElement;
+    if (target.files?.length) {
+        importForm.csv_file = target.files[0];
+    }
+};
+
+const handleDrop = (event: DragEvent) => {
+    isDragging.value = false;
+    const files = event.dataTransfer?.files;
+    if (files?.length) {
+        importForm.csv_file = files[0];
+    }
+};
+
+const submitImport = () => {
+    importForm.post(route('expenses.import'), {
+        forceFormData: true,
+        onSuccess: () => {
+            isImportDialogOpen.value = false;
+            importForm.reset();
+        },
+    });
+};
+
 const applyFilters = () => {
     router.get(route('expenses.index'), {
         search: search.value,
         category: category.value,
-        start_date: startDate.value,
-        end_date: endDate.value,
+        account: account.value,
+        date: anchorDate.value,
+        period: period.value,
     }, {
         preserveState: true,
         replace: true,
@@ -111,7 +165,7 @@ watch(search, () => {
     debouncedApply();
 });
 
-watch([category, startDate, endDate], () => {
+watch([category, account, anchorDate, period], () => {
     applyFilters();
 });
 
@@ -174,20 +228,6 @@ const exportData = () => {
             </div>
             
             <div class="flex flex-wrap items-center gap-3">
-                <div class="flex items-center bg-card border border-border rounded-xl p-1 shadow-sm">
-                    <input 
-                        type="date" 
-                        v-model="startDate"
-                        class="bg-transparent border-none text-xs px-2 py-1 focus:ring-0 text-foreground"
-                    />
-                    <span class="text-muted-foreground px-1">-</span>
-                    <input 
-                        type="date" 
-                        v-model="endDate"
-                        class="bg-transparent border-none text-xs px-2 py-1 focus:ring-0 text-foreground"
-                    />
-                </div>
-
                 <button 
                     @click="exportData"
                     class="inline-flex items-center gap-2 px-4 py-1.5 text-sm font-medium transition-all rounded-lg border border-border bg-card hover:bg-accent hover:text-accent-foreground shadow-sm"
@@ -195,6 +235,11 @@ const exportData = () => {
                     <Download class="w-4 h-4" />
                     Export
                 </button>
+
+                <Button @click="isImportDialogOpen = true" variant="outline" size="sm">
+                    <Upload class="mr-2 h-4 w-4" />
+                    Import CSV
+                </Button>
 
                 <Button @click="openCreateModal" size="sm">
                     <Plus class="mr-2 h-4 w-4" />
@@ -206,26 +251,63 @@ const exportData = () => {
         <div class="bg-card rounded-3xl border border-border/50 shadow-xl overflow-hidden">
             <!-- Filter Bar -->
             <div class="p-6 border-b border-border flex flex-col md:flex-row md:items-center justify-between gap-4 bg-accent/10">
-                <div class="relative flex-1">
-                    <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <input 
-                        v-model="search"
-                        type="text" 
-                        placeholder="Search by notes or description..."
-                        class="pl-10 pr-4 py-2.5 bg-card border-border rounded-xl text-sm w-full focus:ring-2 focus:ring-indigo-500 transition-all font-medium text-foreground"
-                    />
-                </div>
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-3 flex-1">
+                    <div class="relative flex-1">
+                        <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                        <input 
+                            v-model="search"
+                            type="text" 
+                            placeholder="Search by notes..."
+                            class="pl-10 pr-4 py-2.5 bg-card border-border rounded-xl text-sm w-full focus:ring-2 focus:ring-indigo-500 transition-all font-medium text-foreground"
+                        />
+                    </div>
                     <select 
                         v-model="category"
-                        class="bg-card border-border rounded-xl text-sm px-4 py-2.5 focus:ring-2 focus:ring-indigo-500 transition-all font-medium text-foreground min-w-[180px]"
+                        class="bg-card border-border rounded-xl text-sm px-4 py-2.5 focus:ring-2 focus:ring-indigo-500 transition-all font-medium text-foreground min-w-[150px]"
                     >
                         <option value="">All Categories</option>
                         <option v-for="cat in categories" :key="cat.id" :value="cat.name">
                             {{ cat.name }}
                         </option>
                     </select>
+                    <select 
+                        v-model="account"
+                        class="bg-card border-border rounded-xl text-sm px-4 py-2.5 focus:ring-2 focus:ring-indigo-500 transition-all font-medium text-foreground min-w-[150px]"
+                    >
+                        <option value="">All Accounts</option>
+                        <option v-for="acc in accounts" :key="acc.id" :value="acc.name">
+                            {{ acc.name }}
+                        </option>
+                    </select>
                 </div>
+
+                <div class="flex items-center gap-3">
+                    <!-- Period Tabs -->
+                    <div class="flex p-1 bg-accent/50 rounded-xl overflow-hidden">
+                        <button 
+                            v-for="p in ['week', 'month', 'year']" 
+                            :key="p"
+                            @click="setPeriod(p)"
+                            :class="[
+                                'px-3 py-1.5 text-xs font-bold rounded-lg transition-all capitalize',
+                                period === p ? 'bg-indigo-600 text-white shadow-lg' : 'text-muted-foreground hover:text-foreground'
+                            ]"
+                        >
+                            {{ p }}
+                        </button>
+                    </div>
+                    <!-- Navigation Arrows -->
+                    <div class="flex items-center gap-2 bg-card border border-border rounded-xl px-3 py-1.5 shadow-sm">
+                        <button @click="movePeriod(-1)" class="p-1 hover:bg-accent rounded-full transition-colors">
+                            <ChevronLeft class="w-4 h-4 text-muted-foreground" />
+                        </button>
+                        <span class="text-sm font-bold min-w-[110px] text-center capitalize">{{ filters.display_label }}</span>
+                        <button @click="movePeriod(1)" class="p-1 hover:bg-accent rounded-full transition-colors">
+                            <ChevronRight class="w-4 h-4 text-muted-foreground" />
+                        </button>
+                    </div>
+                </div>
+                
             </div>
 
             <div class="overflow-x-auto">
@@ -311,6 +393,7 @@ const exportData = () => {
             </div>
         </div>
     </div>
+   
 
     <!-- Add Transaction Dialog -->
     <Dialog :open="isDialogOpen" @update:open="isDialogOpen = $event">
@@ -401,6 +484,59 @@ const exportData = () => {
                     <Button type="button" variant="ghost" @click="isDialogOpen = false">Cancel</Button>
                     <Button type="submit" :disabled="form.processing">
                         Add Transaction
+                    </Button>
+                </DialogFooter>
+            </form>
+        </DialogContent>
+    </Dialog>
+
+    <!-- Import CSV Dialog -->
+    <Dialog :open="isImportDialogOpen" @update:open="isImportDialogOpen = $event">
+        <DialogContent class="sm:max-w-[480px]">
+            <DialogHeader>
+                <DialogTitle>Import Transactions from CSV</DialogTitle>
+            </DialogHeader>
+            
+            <form @submit.prevent="submitImport" class="grid gap-4 py-4">
+                <div 
+                    class="border-2 border-dashed rounded-xl p-8 text-center transition-all cursor-pointer"
+                    :class="isDragging ? 'border-indigo-500 bg-indigo-500/5' : 'border-border hover:border-indigo-400 hover:bg-accent/30'"
+                    @dragover.prevent="isDragging = true"
+                    @dragleave.prevent="isDragging = false"
+                    @drop.prevent="handleDrop"
+                    @click="($refs.fileInput as HTMLInputElement)?.click()"
+                >
+                    <div v-if="!importForm.csv_file" class="space-y-3">
+                        <FileSpreadsheet class="mx-auto h-12 w-12 text-muted-foreground/40" />
+                        <div>
+                            <p class="text-sm font-semibold">Drop your CSV file here</p>
+                            <p class="text-xs text-muted-foreground mt-1">or click to browse</p>
+                        </div>
+                    </div>
+                    <div v-else class="space-y-2">
+                        <CheckCircle2 class="mx-auto h-10 w-10 text-emerald-500" />
+                        <p class="text-sm font-bold text-emerald-600">{{ importForm.csv_file.name }}</p>
+                        <p class="text-xs text-muted-foreground">{{ (importForm.csv_file.size / 1024).toFixed(1) }} KB</p>
+                    </div>
+                    <input 
+                        ref="fileInput"
+                        type="file" 
+                        accept=".csv,.txt"
+                        class="hidden"
+                        @change="handleFileSelect"
+                    />
+                </div>
+
+                <div class="bg-accent/30 rounded-lg p-3 text-xs text-muted-foreground space-y-1">
+                    <p class="font-semibold text-foreground">Expected CSV columns:</p>
+                    <p class="font-mono">account, category, currency, amount, ref_currency_amount, type, payment_type, note, date, transfer, payee, labels</p>
+                </div>
+
+                <DialogFooter class="pt-2">
+                    <Button type="button" variant="ghost" @click="isImportDialogOpen = false; importForm.reset()">Cancel</Button>
+                    <Button type="submit" :disabled="importForm.processing || !importForm.csv_file">
+                        <Upload class="mr-2 h-4 w-4" />
+                        {{ importForm.processing ? 'Importing...' : 'Import' }}
                     </Button>
                 </DialogFooter>
             </form>

@@ -146,11 +146,39 @@ class ExpenseController extends Controller
 
     public function history(Request $request): Response
     {
-        $query = Expense::query()->with(['accountRelation', 'categoryRelation']);
+        $period = $request->input('period', 'month');
+        $anchorDate = $request->filled('date') ? Carbon::parse($request->date) : Carbon::now();
+
+        // Determine Date Range based on Period
+        switch ($period) {
+            case 'week':
+                $startDate = $anchorDate->copy()->startOfWeek();
+                $endDate = $anchorDate->copy()->endOfWeek();
+                break;
+            case 'year':
+                $startDate = $anchorDate->copy()->startOfYear();
+                $endDate = $anchorDate->copy()->endOfYear();
+                break;
+            case 'month':
+            default:
+                $startDate = $anchorDate->copy()->startOfMonth();
+                $endDate = $anchorDate->copy()->endOfMonth();
+                break;
+        }
+
+        $query = Expense::query()
+            ->with(['accountRelation', 'categoryRelation'])
+            ->whereBetween('date', [$startDate, $endDate]);
 
         if ($request->filled('category')) {
-            $query->whereHas('categoryRelation', function($q) use ($request) {
+            $query->whereHas('categoryRelation', function ($q) use ($request) {
                 $q->where('name', $request->category);
+            });
+        }
+
+        if ($request->filled('account')) {
+            $query->whereHas('accountRelation', function ($q) use ($request) {
+                $q->where('name', $request->account);
             });
         }
 
@@ -158,18 +186,10 @@ class ExpenseController extends Controller
             $query->where('note', 'like', '%'.$request->search.'%');
         }
 
-        if ($request->filled('start_date')) {
-            $query->whereDate('date', '>=', $request->start_date);
-        }
-
-        if ($request->filled('end_date')) {
-            $query->whereDate('date', '<=', $request->end_date);
-        }
-
         $expenses = $query->orderByDesc('date')->paginate(20)->withQueryString();
 
         // Transform results to keep frontend compatible
-        $expenses->getCollection()->transform(function($expense) {
+        $expenses->getCollection()->transform(function ($expense) {
             return array_merge($expense->toArray(), [
                 'account' => $expense->accountRelation?->name,
                 'category' => $expense->categoryRelation?->name,
@@ -178,7 +198,15 @@ class ExpenseController extends Controller
 
         return Inertia::render('Expenses/Index', [
             'expenses' => $expenses,
-            'filters' => $request->only(['category', 'search', 'start_date', 'end_date']),
+            'filters' => array_merge($request->only(['category', 'search', 'period', 'date', 'account']), [
+                'date' => $anchorDate->toDateString(),
+                'display_label' => match ($period) {
+                    'week' => 'Week of '.$startDate->format('M d'),
+                    'year' => $startDate->format('Y'),
+                    'month' => $startDate->format('F Y'),
+                    default => $startDate->format('F Y'),
+                },
+            ]),
             'categories' => Category::all(),
             'accounts' => Account::all(),
         ]);
@@ -210,5 +238,75 @@ class ExpenseController extends Controller
         $expense->delete();
 
         return back();
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'csv_file' => 'required|file|mimes:csv,txt|max:10240',
+        ]);
+
+        $file = $request->file('csv_file');
+        $handle = fopen($file->getRealPath(), 'r');
+        $header = fgetcsv($handle);
+
+        $count = 0;
+        $errors = [];
+
+        while (($row = fgetcsv($handle)) !== false) {
+            if (count($header) !== count($row)) {
+                continue;
+            }
+
+            $data = array_combine($header, $row);
+
+            try {
+                $account = Account::firstOrCreate(
+                    ['name' => $data['account']],
+                    ['type' => 'Cash', 'balance' => 0]
+                );
+
+                $category = Category::firstOrCreate(
+                    ['name' => $data['category']],
+                    ['type' => $data['type'], 'icon' => 'Tag']
+                );
+
+                $expense = Expense::updateOrCreate(
+                    [
+                        'date' => Carbon::parse($data['date']),
+                        'note' => $data['note'],
+                        'amount' => $data['amount'],
+                    ],
+                    [
+                        'account_id' => $account->id,
+                        'category_id' => $category->id,
+                        'currency' => $data['currency'],
+                        'ref_currency_amount' => $data['ref_currency_amount'],
+                        'type' => $data['type'],
+                        'payment_type' => $data['payment_type'],
+                        'transfer' => filter_var($data['transfer'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                        'payee' => $data['payee'] ?? null,
+                    ]
+                );
+
+                if ($data['labels'] ?? null) {
+                    $labelNames = explode(',', $data['labels']);
+                    $labelIds = [];
+                    foreach ($labelNames as $labelName) {
+                        $label = \App\Models\Label::firstOrCreate(['name' => trim($labelName)]);
+                        $labelIds[] = $label->id;
+                    }
+                    $expense->userLabels()->sync($labelIds);
+                }
+
+                $count++;
+            } catch (\Exception $e) {
+                $errors[] = "Row {$count}: {$e->getMessage()}";
+            }
+        }
+
+        fclose($handle);
+
+        return back()->with('success', "Successfully imported {$count} transactions.");
     }
 }
