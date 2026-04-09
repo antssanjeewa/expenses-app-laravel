@@ -52,7 +52,9 @@ class ExpenseController extends Controller
         // 4. Apply Filters for Stats & Table
         $filteredQuery = clone $periodQuery;
         if ($request->filled('category')) {
-            $filteredQuery->where('category', $request->category);
+            $filteredQuery->whereHas('categoryRelation', function($q) use ($request) {
+                $q->where('name', $request->category);
+            });
         }
         if ($request->filled('search')) {
             $filteredQuery->where('note', 'like', '%'.$request->search.'%');
@@ -67,9 +69,10 @@ class ExpenseController extends Controller
 
         // 6. Category Breakdown
         $categoryBreakdown = (clone $periodQuery)
-            ->where('type', 'Expense')
-            ->select('category', DB::raw('SUM(amount) as total'))
-            ->groupBy('category')
+            ->where('expenses.type', 'Expense')
+            ->join('categories', 'expenses.category_id', '=', 'categories.id')
+            ->select('categories.name as category', DB::raw('SUM(amount) as total'))
+            ->groupBy('categories.name')
             ->orderByDesc('total')
             ->get();
 
@@ -82,22 +85,32 @@ class ExpenseController extends Controller
 
         // 8. Account Metrics (Income vs Expense for Bar Chart)
         $accountMetrics = (clone $periodQuery)
-            ->select('account',
-                DB::raw('SUM(CASE WHEN type = "Income" THEN amount ELSE 0 END) as income'),
-                DB::raw('SUM(CASE WHEN type = "Expense" THEN amount ELSE 0 END) as expense')
+            ->join('accounts', 'expenses.account_id', '=', 'accounts.id')
+            ->select('accounts.name as account',
+                DB::raw('SUM(CASE WHEN expenses.type = "Income" THEN amount ELSE 0 END) as income'),
+                DB::raw('SUM(CASE WHEN expenses.type = "Expense" THEN amount ELSE 0 END) as expense')
             )
-            ->groupBy('account')
+            ->groupBy('accounts.name')
             ->get();
 
         // 9. All-time Balances
         $totalBalance = Expense::sum(DB::raw('CASE WHEN type = "Income" THEN amount ELSE -amount END'));
-        $cashBalance = Expense::where('account', 'Cash')->sum(DB::raw('CASE WHEN type = "Income" THEN amount ELSE -amount END'));
+        $cashBalance = Expense::whereHas('accountRelation', function($q) {
+            $q->where('name', 'Cash');
+        })->sum(DB::raw('CASE WHEN type = "Income" THEN amount ELSE -amount END'));
 
         // 10. Dashboard specific: Latest 10
         $latestExpenses = $filteredQuery
+            ->with(['accountRelation', 'categoryRelation'])
             ->orderByDesc('date')
             ->limit(10)
-            ->get();
+            ->get()
+            ->map(function($expense) {
+                return array_merge($expense->toArray(), [
+                    'account' => $expense->accountRelation?->name,
+                    'category' => $expense->categoryRelation?->name,
+                ]);
+            });
 
         return Inertia::render('Dashboard', [
             'stats' => [
@@ -119,24 +132,26 @@ class ExpenseController extends Controller
             'expenses' => $latestExpenses,
             'filters' => array_merge($request->only(['category', 'search', 'period', 'date']), [
                 'date' => $anchorDate->toDateString(),
-                    'display_label' => match ($period) {
-                        'week' => 'Week of '.$startDate->format('M d'),
-                        'year' => $startDate->format('Y'),
-                        'month' => $startDate->format('F Y'),
-                        default => $startDate->format('F Y'),
-                    },
-                ]),
-                'allCategories' => Category::all(),
-                'allAccounts' => Account::all(),
-            ]);
-        }
+                'display_label' => match ($period) {
+                    'week' => 'Week of '.$startDate->format('M d'),
+                    'year' => $startDate->format('Y'),
+                    'month' => $startDate->format('F Y'),
+                    default => $startDate->format('F Y'),
+                },
+            ]),
+            'allCategories' => Category::all(),
+            'allAccounts' => Account::all(),
+        ]);
+    }
 
     public function history(Request $request): Response
     {
-        $query = Expense::query();
+        $query = Expense::query()->with(['accountRelation', 'categoryRelation']);
 
         if ($request->filled('category')) {
-            $query->where('category', $request->category);
+            $query->whereHas('categoryRelation', function($q) use ($request) {
+                $q->where('name', $request->category);
+            });
         }
 
         if ($request->filled('search')) {
@@ -152,6 +167,14 @@ class ExpenseController extends Controller
         }
 
         $expenses = $query->orderByDesc('date')->paginate(20)->withQueryString();
+
+        // Transform results to keep frontend compatible
+        $expenses->getCollection()->transform(function($expense) {
+            return array_merge($expense->toArray(), [
+                'account' => $expense->accountRelation?->name,
+                'category' => $expense->categoryRelation?->name,
+            ]);
+        });
 
         return Inertia::render('Expenses/Index', [
             'expenses' => $expenses,

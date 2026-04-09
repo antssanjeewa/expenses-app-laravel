@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::create('expenses', function (Blueprint $table) {
             $table->id();
-            $table->string('account')->nullable();
-            $table->string('category')->index();
+            $table->foreignId('account_id')->nullable()->constrained('accounts')->onDelete('set null');
+            $table->foreignId('category_id')->nullable()->constrained('categories')->onDelete('set null');
             $table->string('currency', 3);
             $table->decimal('amount', 15, 2);
             $table->decimal('ref_currency_amount', 15, 2);
@@ -24,7 +24,6 @@ return new class extends Migration
             $table->dateTime('date')->index();
             $table->boolean('transfer')->default(false);
             $table->string('payee')->nullable();
-            $table->string('labels')->nullable();
             $table->timestamps();
 
             // Unique constraint to prevent duplicates
