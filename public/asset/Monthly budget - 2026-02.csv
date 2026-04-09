@@ -1,0 +1,22 @@
+account,category,currency,amount,ref_currency_amount,type,payment_type,note,date,transfer,payee,labels
+Cash,Food,LKR,910,910,Expense,Cash,Cake 1kg,2026-02-18T12:57:52.981Z,FALSE,,
+Cash,Home,LKR,300000,300000,Expense,Cash,For Tile,2026-02-18T12:56:42.103Z,FALSE,,House
+Cash,By Bus,LKR,70,70,Expense,Cash,Urubokka - Home,2026-02-18T12:36:00.583Z,FALSE,,Bus
+Cash,By Bus,LKR,250,250,Expense,Cash,Mathara - Urubokka,2026-02-18T12:35:45.605Z,FALSE,,Bus
+Cash,By Bus,LKR,1050,1050,Expense,Cash,Kaduwela - Mathara ( high ),2026-02-18T12:35:23.611Z,FALSE,,Bus
+Union Bank,Electricity Bill,LKR,1500,1500,Expense,Cash,Home Ceb Bill,2026-02-18T06:30:00.000Z,FALSE,,Bill
+Union Bank,Router Bill,LKR,2000,2000,Expense,Transfer,Router Bill,2026-02-18T06:30:00.000Z,FALSE,Dialog,Bill
+Union Bank,Phone Bill,LKR,1500,1500,Expense,Cash,Dialog Bill,2026-02-18T06:30:00.000Z,FALSE,,Bill
+Cash,Food,LKR,150,150,Expense,Cash,Sugar 500g,2026-02-15T13:58:49.570Z,FALSE,,
+Cash,Food,LKR,120,120,Expense,Cash,Nestormolat,2026-02-15T13:56:58.957Z,FALSE,,
+Cash,Food,LKR,560,560,Expense,Cash,හාල් 2kg,2026-02-13T13:56:18.506Z,FALSE,,
+Com Bank,CSE - Dividend,LKR,600,600,Income,Cash,JKH,2026-02-13T12:43:15.493Z,FALSE,,CSE
+Cash,By Bus,LKR,170,170,Expense,Cash,Home - ඇඹිලිපිටිය,2026-02-12T13:55:53.014Z,FALSE,,Bus
+Cash,By Bus,LKR,500,500,Expense,Cash,ඇඹිලිපිටිය - කඩුවෙල,2026-02-12T13:55:22.412Z,FALSE,,Bus
+BOC,Members,LKR,797,797,Expense,Cash,Reaload upul mama,2026-02-06T15:24:26.249Z,FALSE,,Bill
+BOC,Members,LKR,600,600,Expense,Cash,Reaload upul mama,2026-02-06T15:23:45.595Z,FALSE,,Bill
+Cash,For Health,LKR,370,370,Expense,Cash,cotton button,2026-02-02T08:14:59.287Z,FALSE,,
+Cash,By Bus,LKR,80,80,Expense,Cash,Urubokka - Home,2026-02-02T08:14:41.799Z,FALSE,,Bus
+Cash,By Bus,LKR,80,80,Expense,Cash,Home - Urubokka,2026-02-02T08:14:21.055Z,FALSE,,Bus
+Cash,Food,LKR,2400,2400,Expense,Cash,"Soap, toothpaste and others",2026-02-02T08:13:44.168Z,FALSE,,
+Cash,Food,LKR,1370,1370,Expense,Cash,Cake,2026-02-02T08:13:14.719Z,FALSE,,Extra Food
