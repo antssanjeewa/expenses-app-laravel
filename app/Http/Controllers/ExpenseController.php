@@ -2,54 +2,46 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Expense;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
-use Illuminate\Support\Facades\DB;
 
 class ExpenseController extends Controller
 {
     public function index(Request $request): Response
     {
         $period = $request->input('period', 'month');
-        $now = Carbon::now();
+        $anchorDate = $request->filled('date') ? Carbon::parse($request->date) : Carbon::now();
 
-        // 1. Determine Date Range based on Period
+        // 1. Determine Date Range based on Period and Anchor
         switch ($period) {
             case 'week':
-                $startDate = $now->copy()->startOfWeek();
-                $endDate = $now->copy()->endOfWeek();
+                $startDate = $anchorDate->copy()->startOfWeek();
+                $endDate = $anchorDate->copy()->endOfWeek();
                 $prevStartDate = $startDate->copy()->subWeek();
                 $prevEndDate = $endDate->copy()->subWeek();
                 break;
             case 'year':
-                $startDate = $now->copy()->startOfYear();
-                $endDate = $now->copy()->endOfYear();
+                $startDate = $anchorDate->copy()->startOfYear();
+                $endDate = $anchorDate->copy()->endOfYear();
                 $prevStartDate = $startDate->copy()->subYear();
                 $prevEndDate = $endDate->copy()->subYear();
                 break;
             case 'month':
             default:
-                $startDate = $now->copy()->startOfMonth();
-                $endDate = $now->copy()->endOfMonth();
+                $startDate = $anchorDate->copy()->startOfMonth();
+                $endDate = $anchorDate->copy()->endOfMonth();
                 $prevStartDate = $startDate->copy()->subMonth();
                 $prevEndDate = $endDate->copy()->subMonth();
                 break;
         }
 
-        // Allow manual date overrides from user
-        if ($request->filled('start_date')) {
-            $startDate = Carbon::parse($request->start_date);
-        }
-        if ($request->filled('end_date')) {
-            $endDate = Carbon::parse($request->end_date);
-        }
-
         // 2. Base Query for the Current Period
         $periodQuery = Expense::whereBetween('date', [$startDate, $endDate]);
-        
+
         // 3. Comparisons (Previous Period)
         $prevQuery = Expense::whereBetween('date', [$prevStartDate, $prevEndDate]);
         $prevTotalSpent = (clone $prevQuery)->where('type', 'Expense')->sum('amount');
@@ -61,7 +53,7 @@ class ExpenseController extends Controller
             $filteredQuery->where('category', $request->category);
         }
         if ($request->filled('search')) {
-            $filteredQuery->where('note', 'like', '%' . $request->search . '%');
+            $filteredQuery->where('note', 'like', '%'.$request->search.'%');
         }
 
         // 5. Calculate Stats
@@ -72,8 +64,7 @@ class ExpenseController extends Controller
         $highestExpense = (clone $filteredQuery)->where('type', 'Expense')->max('amount') ?? 0;
 
         // 6. Category Breakdown
-        $categoryBreakdown = (clone $periodQuery) // Stats like breakdown usually look at the whole period unless specifically filtered
-            ->when($request->filled('category'), fn($q) => $q->where('category', $request->category))
+        $categoryBreakdown = (clone $periodQuery)
             ->where('type', 'Expense')
             ->select('category', DB::raw('SUM(amount) as total'))
             ->groupBy('category')
@@ -87,11 +78,24 @@ class ExpenseController extends Controller
             ->orderBy('day')
             ->get();
 
-        // 8. Pagination for Table
-        $expenses = $filteredQuery
+        // 8. Account Metrics (Income vs Expense for Bar Chart)
+        $accountMetrics = (clone $periodQuery)
+            ->select('account',
+                DB::raw('SUM(CASE WHEN type = "Income" THEN amount ELSE 0 END) as income'),
+                DB::raw('SUM(CASE WHEN type = "Expense" THEN amount ELSE 0 END) as expense')
+            )
+            ->groupBy('account')
+            ->get();
+
+        // 9. All-time Balances
+        $totalBalance = Expense::sum(DB::raw('CASE WHEN type = "Income" THEN amount ELSE -amount END'));
+        $cashBalance = Expense::where('account', 'Cash')->sum(DB::raw('CASE WHEN type = "Income" THEN amount ELSE -amount END'));
+
+        // 10. Dashboard specific: Latest 10
+        $latestExpenses = $filteredQuery
             ->orderByDesc('date')
-            ->paginate(10)
-            ->withQueryString();
+            ->limit(10)
+            ->get();
 
         return Inertia::render('Dashboard', [
             'stats' => [
@@ -100,18 +104,55 @@ class ExpenseController extends Controller
                 'transactionCount' => $transactionCount,
                 'avgDailySpent' => round($avgDailySpent, 2),
                 'highestExpense' => round($highestExpense, 2),
+                'totalBalance' => round($totalBalance, 2),
+                'cashBalance' => round($cashBalance, 2),
                 'comparisons' => [
                     'spentDiff' => $prevTotalSpent > 0 ? round((($totalSpent - $prevTotalSpent) / $prevTotalSpent) * 100, 1) : 0,
                     'incomeDiff' => $prevTotalIncome > 0 ? round((($totalIncome - $prevTotalIncome) / $prevTotalIncome) * 100, 1) : 0,
-                ]
+                ],
             ],
             'categoryBreakdown' => $categoryBreakdown,
+            'accountMetrics' => $accountMetrics,
             'dailyTrends' => $dailyTrends,
-            'expenses' => $expenses,
-            'filters' => array_merge($request->only(['start_date', 'end_date', 'category', 'search', 'period']), [
-                'start_date' => $startDate->toDateString(),
-                'end_date' => $endDate->toDateString(),
+            'expenses' => $latestExpenses,
+            'filters' => array_merge($request->only(['category', 'search', 'period', 'date']), [
+                'date' => $anchorDate->toDateString(),
+                'display_label' => match ($period) {
+                    'week' => 'Week of '.$startDate->format('M d'),
+                    'year' => $startDate->format('Y'),
+                    'month' => $startDate->format('F Y'),
+                    default => $startDate->format('F Y'),
+                },
             ]),
+        ]);
+    }
+
+    public function history(Request $request): Response
+    {
+        $query = Expense::query();
+
+        if ($request->filled('category')) {
+            $query->where('category', $request->category);
+        }
+
+        if ($request->filled('search')) {
+            $query->where('note', 'like', '%'.$request->search.'%');
+        }
+
+        if ($request->filled('start_date')) {
+            $query->whereDate('date', '>=', $request->start_date);
+        }
+
+        if ($request->filled('end_date')) {
+            $query->whereDate('date', '<=', $request->end_date);
+        }
+
+        $expenses = $query->orderByDesc('date')->paginate(20)->withQueryString();
+
+        return Inertia::render('Expenses/Index', [
+            'expenses' => $expenses,
+            'filters' => $request->only(['category', 'search', 'start_date', 'end_date']),
+            'categories' => Expense::distinct()->pluck('category'),
         ]);
     }
 }

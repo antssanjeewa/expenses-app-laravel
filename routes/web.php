@@ -11,6 +11,7 @@ use App\Http\Controllers\ExpenseController;
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [ExpenseController::class, 'index'])->name('dashboard');
+    Route::get('expenses', [ExpenseController::class, 'history'])->name('expenses.index');
 });
 
 require __DIR__.'/settings.php';

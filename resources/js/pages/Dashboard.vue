@@ -2,7 +2,47 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import { useDebounceFn } from '@vueuse/core';
+import { 
+    Wallet, 
+    ArrowUpCircle, 
+    ArrowDownCircle, 
+    TrendingUp, 
+    Search, 
+    Filter,
+    ChevronLeft,
+    ChevronRight,
+    Download,
+    ArrowRight,
+    ArrowUpDown
+} from 'lucide-vue-next';
+import {
+    Chart as ChartJS,
+    Title,
+    Tooltip,
+    Legend,
+    ArcElement,
+    CategoryScale,
+    LinearScale,
+    PointElement,
+    LineElement,
+    BarElement,
+    Filler
+} from 'chart.js';
+import { Pie, Line, Bar } from 'vue-chartjs';
 import { dashboard } from '@/routes';
+
+ChartJS.register(
+    Title,
+    Tooltip,
+    Legend,
+    ArcElement,
+    CategoryScale,
+    LinearScale,
+    PointElement,
+    LineElement,
+    BarElement,
+    Filler
+);
 
 interface Props {
     stats: {
@@ -11,36 +51,37 @@ interface Props {
         transactionCount: number;
         avgDailySpent: number;
         highestExpense: number;
+        totalBalance: number;
+        cashBalance: number;
         comparisons: {
             spentDiff: number;
             incomeDiff: number;
         }
     };
     categoryBreakdown: Array<{ category: string; total: number }>;
+    accountMetrics: Array<{ account: string; income: number; expense: number }>;
     dailyTrends: Array<{ day: string; expense_total: number }>;
-    expenses: any;
+    expenses: Array<any>;
     filters: {
-        start_date: string;
-        end_date: string;
         category: string;
         search: string;
         period: string;
+        date: string;
+        display_label: string;
     };
 }
 
 const props = defineProps<Props>();
 
 const search = ref(props.filters.search || '');
-const startDate = ref(props.filters.start_date || '');
-const endDate = ref(props.filters.end_date || '');
+const anchorDate = ref(props.filters.date || '');
 const category = ref(props.filters.category || '');
 const period = ref(props.filters.period || 'month');
 
 const applyFilters = () => {
     router.get(dashboard(), {
         search: search.value,
-        start_date: startDate.value,
-        end_date: endDate.value,
+        date: anchorDate.value,
         category: category.value,
         period: period.value,
     }, {
@@ -56,116 +97,28 @@ watch(search, () => {
     debouncedApply();
 });
 
-watch([startDate, endDate, category, period], () => {
+watch([anchorDate, category, period], () => {
     applyFilters();
 });
 
 const setPeriod = (p: string) => {
     period.value = p;
-    // Reset manual dates when clicking period tabs
-    startDate.value = '';
-    endDate.value = '';
 };
-</script>
 
-<template>
-    <Head title="Expense Dashboard" />
-    
-    <div class="px-6 py-8 space-y-8 animate-in fade-in duration-700">
-        <!-- Header Section -->
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-                <h1 class="text-3xl font-bold tracking-tight text-foreground bg-clip-text text-transparent bg-gradient-to-r from-indigo-500 to-purple-500">
-                    Financial Overview
-                </h1>
-                <p class="text-muted-foreground mt-1">Track your spending and manage your budget efficiently.</p>
-            </div>
-            
-            <div class="flex flex-wrap items-center gap-3">
-                <!-- Period Tabs -->
-                <div class="flex p-1 bg-accent/50 rounded-xl overflow-hidden self-start">
-                    <button 
-                        v-for="p in ['week', 'month', 'year']" 
-                        :key="p"
-                        @click="setPeriod(p)"
-                        :class="[
-                            'px-4 py-1.5 text-xs font-bold rounded-lg transition-all capitalize',
-                            period === p ? 'bg-indigo-600 text-white shadow-lg' : 'text-muted-foreground hover:text-foreground'
-                        ]"
-                    >
-                        {{ p }}
-                    </button>
-                </div>
-
-                <button 
-                    @click="exportData"
-                    class="inline-flex items-center gap-2 px-4 py-1.5 text-sm font-medium transition-all rounded-lg border border-border bg-card hover:bg-accent hover:text-accent-foreground shadow-sm"
-                >
-                    <Download class="w-4 h-4" />
-                    Export
-                </button>
-                <div class="flex items-center bg-card border border-border rounded-lg p-1 shadow-sm">
-                    <input 
-                        type="date" 
-                        v-model="startDate"
-                        class="bg-transparent border-none text-xs px-2 py-1 focus:ring-0 text-foreground"
-                    />
-                    <span class="text-muted-foreground px-1">-</span>
-                    <input 
-                        type="date" 
-                        v-model="endDate"
-                        class="bg-transparent border-none text-xs px-2 py-1 focus:ring-0 text-foreground"
-                    />
-                </div>
-            </div>
-        </div>
-
-        <!-- Summary Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div class="bg-card p-6 rounded-2xl border border-border/50 shadow-xl hover:shadow-indigo-500/10 transition-all group overflow-hidden relative">
-                <div class="absolute -right-4 -top-4 w-24 h-24 bg-indigo-500/5 rounded-full group-hover:scale-150 transition-transform duration-700"></div>
-                <div class="flex items-center justify-between mb-4">
-                    <div class="p-3 bg-red-500/10 rounded-xl text-red-500">
-                        <ArrowDownCircle class="w-6 h-6" />
-                    </div>
-                    <span 
-                        v-if="stats.comparisons.spentDiff !== 0"
-                        :class="[
-                            'text-xs font-semibold px-2 py-0.5 rounded-full',
-                            stats.comparisons.spentDiff > 0 ? 'bg-red-500/10 text-red-500' : 'bg-emerald-500/10 text-emerald-500'
-                        ]"
-                    >
-                        {{ stats.comparisons.spentDiff > 0 ? '+' : '' }}{{ stats.comparisons.spentDiff }}%
-                    </span>
-                </div>
-                <p class="text-sm font-medium text-muted-foreground">Total Spent</p>
-                <h3 class="text-2xl font-bold mt-1">{{ formatCurrency(stats.totalSpent) }}</h3>
-                <p class="text-xs text-muted-foreground mt-2">vs previous period</p>
-            </div>
-
-            <div class="bg-card p-6 rounded-2xl border border-border/50 shadow-xl hover:shadow-emerald-500/10 transition-all group overflow-hidden relative">
-                <div class="absolute -right-4 -top-4 w-24 h-24 bg-emerald-500/5 rounded-full group-hover:scale-150 transition-transform duration-700"></div>
-                <div class="flex items-center justify-between mb-4">
-                    <div class="p-3 bg-emerald-500/10 rounded-xl text-emerald-500">
-                        <ArrowUpCircle class="w-6 h-6" />
-                    </div>
-                    <span 
-                        v-if="stats.comparisons.incomeDiff !== 0"
-                        :class="[
-                            'text-xs font-semibold px-2 py-0.5 rounded-full',
-                            stats.comparisons.incomeDiff >= 0 ? 'bg-emerald-500/10 text-emerald-500' : 'bg-red-500/10 text-red-500'
-                        ]"
-                    >
-                        {{ stats.comparisons.incomeDiff > 0 ? '+' : '' }}{{ stats.comparisons.incomeDiff }}%
-                    </span>
-                </div>
-                <p class="text-sm font-medium text-muted-foreground">Total Income</p>
-                <h3 class="text-2xl font-bold mt-1">{{ formatCurrency(stats.totalIncome) }}</h3>
-                <p class="text-xs text-muted-foreground mt-2">vs previous period</p>
-            </div>
+const movePeriod = (direction: number) => {
+    const date = new Date(anchorDate.value);
+    if (period.value === 'month') {
+        date.setMonth(date.getMonth() + direction);
+    } else if (period.value === 'week') {
+        date.setDate(date.getDate() + (direction * 7));
+    } else if (period.value === 'year') {
+        date.setFullYear(date.getFullYear() + direction);
+    }
+    anchorDate.value = date.toISOString().split('T')[0];
+};
 
 // Chart Data
-const pieChartData = computed(() => ({
+const categoryChartData = computed(() => ({
     labels: props.categoryBreakdown.map(c => c.category),
     datasets: [{
         backgroundColor: [
@@ -177,8 +130,29 @@ const pieChartData = computed(() => ({
     }]
 }));
 
+const accountChartData = computed(() => ({
+    labels: props.accountMetrics.map(a => a.account),
+    datasets: [
+        {
+            label: 'Income',
+            backgroundColor: '#10b981',
+            data: props.accountMetrics.map(a => a.income),
+            borderRadius: 6,
+        },
+        {
+            label: 'Expense',
+            backgroundColor: '#f43f5e',
+            data: props.accountMetrics.map(a => a.expense),
+            borderRadius: 6,
+        }
+    ]
+}));
+
 const lineChartData = computed(() => ({
-    labels: props.dailyTrends.map(t => t.day),
+    labels: props.dailyTrends.map(t => {
+        const d = new Date(t.day);
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    }),
     datasets: [{
         label: 'Daily Spending',
         backgroundColor: 'rgba(99, 102, 241, 0.1)',
@@ -205,14 +179,27 @@ const chartOptions = {
     }
 };
 
+const barOptions = {
+    ...chartOptions,
+    scales: {
+        y: {
+            beginAtZero: true,
+            grid: { color: 'rgba(148, 163, 184, 0.1)' },
+            ticks: { color: '#94a3b8' }
+        },
+        x: {
+            grid: { display: false },
+            ticks: { color: '#94a3b8' }
+        }
+    }
+};
+
 const lineOptions = {
     ...chartOptions,
     scales: {
         y: {
             beginAtZero: true,
-            grid: {
-                color: 'rgba(148, 163, 184, 0.1)'
-            },
+            grid: { color: 'rgba(148, 163, 184, 0.1)' },
             ticks: { color: '#94a3b8' }
         },
         x: {
@@ -238,9 +225,8 @@ const formatDate = (date: string) => {
 };
 
 const exportData = () => {
-    // Basic CSV export logic
     const headers = ['Date', 'Category', 'Description', 'Amount', 'Type'];
-    const rows = props.expenses.data.map((e: any) => [
+    const rows = props.expenses.map((e: any) => [
         e.date,
         e.category,
         e.note,
@@ -274,27 +260,40 @@ const exportData = () => {
                 <p class="text-muted-foreground mt-1">Track your spending and manage your budget efficiently.</p>
             </div>
             
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+                <!-- Navigation Arrows -->
+                <div class="flex items-center gap-4 bg-card border border-border rounded-xl px-4 py-1.5 shadow-sm">
+                    <button @click="movePeriod(-1)" class="p-1 hover:bg-accent rounded-full transition-colors">
+                        <ChevronLeft class="w-5 h-5 text-muted-foreground" />
+                    </button>
+                    <span class="text-sm font-bold min-w-[120px] text-center capitalize">{{ props.filters.display_label }}</span>
+                    <button @click="movePeriod(1)" class="p-1 hover:bg-accent rounded-full transition-colors">
+                        <ChevronRight class="w-5 h-5 text-muted-foreground" />
+                    </button>
+                </div>
+
+                <!-- Period Tabs -->
+                <div class="flex p-1 bg-accent/50 rounded-xl overflow-hidden">
+                    <button 
+                        v-for="p in ['week', 'month', 'year']" 
+                        :key="p"
+                        @click="setPeriod(p)"
+                        :class="[
+                            'px-4 py-1.5 text-xs font-bold rounded-lg transition-all capitalize',
+                            period === p ? 'bg-indigo-600 text-white shadow-lg' : 'text-muted-foreground hover:text-foreground'
+                        ]"
+                    >
+                        {{ p }}
+                    </button>
+                </div>
+
                 <button 
                     @click="exportData"
-                    class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium transition-all rounded-lg border border-border bg-card hover:bg-accent hover:text-accent-foreground shadow-sm"
+                    class="inline-flex items-center gap-2 px-4 py-1.5 text-sm font-medium transition-all rounded-lg border border-border bg-card hover:bg-accent hover:text-accent-foreground shadow-sm"
                 >
                     <Download class="w-4 h-4" />
-                    Export CSV
+                    Export
                 </button>
-                <div class="flex items-center bg-card border border-border rounded-lg p-1 shadow-sm">
-                    <input 
-                        type="date" 
-                        v-model="startDate"
-                        class="bg-transparent border-none text-sm px-2 py-1 focus:ring-0 text-foreground"
-                    />
-                    <span class="text-muted-foreground px-1">-</span>
-                    <input 
-                        type="date" 
-                        v-model="endDate"
-                        class="bg-transparent border-none text-sm px-2 py-1 focus:ring-0 text-foreground"
-                    />
-                </div>
             </div>
         </div>
 
@@ -304,12 +303,45 @@ const exportData = () => {
                 <div class="absolute -right-4 -top-4 w-24 h-24 bg-indigo-500/5 rounded-full group-hover:scale-150 transition-transform duration-700"></div>
                 <div class="flex items-center justify-between mb-4">
                     <div class="p-3 bg-indigo-500/10 rounded-xl text-indigo-500">
+                        <Wallet class="w-6 h-6" />
+                    </div>
+                </div>
+                <p class="text-sm font-medium text-muted-foreground uppercase tracking-widest text-xs">Total Balance</p>
+                <h3 class="text-2xl font-bold mt-1 text-foreground">{{ formatCurrency(stats.totalBalance) }}</h3>
+                <p class="text-[10px] text-muted-foreground mt-2 font-bold opacity-50">Combined across accounts</p>
+            </div>
+
+            <div class="bg-card p-6 rounded-2xl border border-border/50 shadow-xl hover:shadow-orange-500/10 transition-all group overflow-hidden relative border-l-4 border-l-orange-500">
+                <div class="absolute -right-4 -top-4 w-24 h-24 bg-orange-500/5 rounded-full group-hover:scale-150 transition-transform duration-700"></div>
+                <div class="flex items-center justify-between mb-4">
+                    <div class="p-3 bg-orange-500/10 rounded-xl text-orange-500">
+                        <Wallet class="w-6 h-6" />
+                    </div>
+                </div>
+                <p class="text-sm font-medium text-muted-foreground uppercase tracking-widest text-xs">Cash In Hand</p>
+                <h3 class="text-2xl font-bold mt-1 text-foreground">{{ formatCurrency(stats.cashBalance) }}</h3>
+                <p class="text-[10px] text-muted-foreground mt-2 font-bold opacity-50">Available cash</p>
+            </div>
+
+            <div class="bg-card p-6 rounded-2xl border border-border/50 shadow-xl hover:shadow-red-500/10 transition-all group overflow-hidden relative">
+                <div class="absolute -right-4 -top-4 w-24 h-24 bg-red-500/5 rounded-full group-hover:scale-150 transition-transform duration-700"></div>
+                <div class="flex items-center justify-between mb-4">
+                    <div class="p-3 bg-red-500/10 rounded-xl text-red-500">
                         <ArrowDownCircle class="w-6 h-6" />
                     </div>
-                    <span class="text-xs font-semibold text-red-500 bg-red-500/10 px-2 py-0.5 rounded-full">-12%</span>
+                    <span 
+                        v-if="stats.comparisons.spentDiff !== 0"
+                        :class="[
+                            'text-xs font-semibold px-2 py-0.5 rounded-full',
+                            stats.comparisons.spentDiff > 0 ? 'bg-red-500/10 text-red-500' : 'bg-emerald-500/10 text-emerald-500'
+                        ]"
+                    >
+                        {{ stats.comparisons.spentDiff > 0 ? '+' : '' }}{{ stats.comparisons.spentDiff }}%
+                    </span>
                 </div>
-                <p class="text-sm font-medium text-muted-foreground">Total Spent</p>
-                <h3 class="text-2xl font-bold mt-1">{{ formatCurrency(stats.totalSpent) }}</h3>
+                <p class="text-sm font-medium text-muted-foreground uppercase tracking-widest text-xs">Total Spent</p>
+                <h3 class="text-2xl font-bold mt-1 text-foreground">{{ formatCurrency(stats.totalSpent) }}</h3>
+                <p class="text-[10px] text-muted-foreground mt-2 font-bold opacity-50 capitalize">vs {{ period }} ago</p>
             </div>
 
             <div class="bg-card p-6 rounded-2xl border border-border/50 shadow-xl hover:shadow-emerald-500/10 transition-all group overflow-hidden relative">
@@ -318,42 +350,29 @@ const exportData = () => {
                     <div class="p-3 bg-emerald-500/10 rounded-xl text-emerald-500">
                         <ArrowUpCircle class="w-6 h-6" />
                     </div>
-                    <span class="text-xs font-semibold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">+8%</span>
+                    <span 
+                        v-if="stats.comparisons.incomeDiff !== 0"
+                        :class="[
+                            'text-xs font-semibold px-2 py-0.5 rounded-full',
+                            stats.comparisons.incomeDiff >= 0 ? 'bg-emerald-500/10 text-emerald-500' : 'bg-red-500/10 text-red-500'
+                        ]"
+                    >
+                        {{ stats.comparisons.incomeDiff > 0 ? '+' : '' }}{{ stats.comparisons.incomeDiff }}%
+                    </span>
                 </div>
-                <p class="text-sm font-medium text-muted-foreground">Total Income</p>
-                <h3 class="text-2xl font-bold mt-1">{{ formatCurrency(stats.totalIncome) }}</h3>
-            </div>
-
-            <div class="bg-card p-6 rounded-2xl border border-border/50 shadow-xl hover:shadow-purple-500/10 transition-all group overflow-hidden relative">
-                <div class="absolute -right-4 -top-4 w-24 h-24 bg-purple-500/5 rounded-full group-hover:scale-150 transition-transform duration-700"></div>
-                <div class="flex items-center justify-between mb-4">
-                    <div class="p-3 bg-purple-500/10 rounded-xl text-purple-500">
-                        <TrendingUp class="w-6 h-6" />
-                    </div>
-                </div>
-                <p class="text-sm font-medium text-muted-foreground">Daily Average</p>
-                <h3 class="text-2xl font-bold mt-1">{{ formatCurrency(stats.avgDailySpent) }}</h3>
-            </div>
-
-            <div class="bg-card p-6 rounded-2xl border border-border/50 shadow-xl hover:shadow-orange-500/10 transition-all group overflow-hidden relative">
-                <div class="absolute -right-4 -top-4 w-24 h-24 bg-orange-500/5 rounded-full group-hover:scale-150 transition-transform duration-700"></div>
-                <div class="flex items-center justify-between mb-4">
-                    <div class="p-3 bg-orange-500/10 rounded-xl text-orange-500">
-                        <Wallet class="w-6 h-6" />
-                    </div>
-                </div>
-                <p class="text-sm font-medium text-muted-foreground">Peak Spending</p>
-                <h3 class="text-2xl font-bold mt-1">{{ formatCurrency(stats.highestExpense) }}</h3>
+                <p class="text-sm font-medium text-muted-foreground uppercase tracking-widest text-xs">Total Income</p>
+                <h3 class="text-2xl font-bold mt-1 text-foreground">{{ formatCurrency(stats.totalIncome) }}</h3>
+                <p class="text-[10px] text-muted-foreground mt-2 font-bold opacity-50 capitalize">vs {{ period }} ago</p>
             </div>
         </div>
 
         <!-- Charts Section -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div class="lg:col-span-2 bg-card p-6 rounded-3xl border border-border/50 shadow-xl overflow-hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div class="bg-card p-6 rounded-3xl border border-border/50 shadow-xl overflow-hidden lg:col-span-2">
                 <div class="flex items-center justify-between mb-8">
                     <h3 class="text-lg font-bold flex items-center gap-2">
                         <TrendingUp class="w-5 h-5 text-indigo-500" />
-                        Spending Trends
+                        Daily Spending
                     </h3>
                 </div>
                 <div class="h-[300px]">
@@ -364,12 +383,24 @@ const exportData = () => {
             <div class="bg-card p-6 rounded-3xl border border-border/50 shadow-xl overflow-hidden">
                 <div class="flex items-center justify-between mb-8">
                     <h3 class="text-lg font-bold flex items-center gap-2">
+                        <ArrowUpDown class="w-5 h-5 text-emerald-500" />
+                        Account Performance
+                    </h3>
+                </div>
+                <div class="h-[300px]">
+                    <Bar :data="accountChartData" :options="barOptions" />
+                </div>
+            </div>
+            
+            <div class="bg-card p-6 rounded-3xl border border-border/50 shadow-xl overflow-hidden">
+                <div class="flex items-center justify-between mb-8">
+                    <h3 class="text-lg font-bold flex items-center gap-2">
                         <Filter class="w-5 h-5 text-purple-500" />
                         By Category
                     </h3>
                 </div>
                 <div class="h-[300px] relative">
-                    <Pie :data="pieChartData" :options="chartOptions" />
+                    <Pie :data="categoryChartData" :options="chartOptions" />
                 </div>
             </div>
         </div>
@@ -377,32 +408,32 @@ const exportData = () => {
         <!-- Table Section -->
         <div class="bg-card rounded-3xl border border-border/50 shadow-xl overflow-hidden">
             <div class="p-6 border-b border-border flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <h3 class="text-lg font-bold">Recent Transactions</h3>
+                <div class="flex flex-col">
+                    <h3 class="text-lg font-bold">Recent Transactions</h3>
+                    <p class="text-xs text-muted-foreground">Latest 10 records for the current period</p>
+                </div>
                 <div class="flex items-center gap-3">
-                    <div class="relative">
+                    <div class="relative flex-1 md:flex-initial">
                         <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                         <input 
                             v-model="search"
-                            @keyup.enter="applyFilters"
                             type="text" 
-                            placeholder="Search notes..."
-                            class="pl-10 pr-4 py-2 bg-accent/50 border-none rounded-xl text-sm w-full md:w-64 focus:ring-2 focus:ring-indigo-500 transition-all"
+                            placeholder="Quick search..."
+                            class="pl-10 pr-4 py-2 bg-accent/50 border-none rounded-xl text-sm w-full md:w-64 focus:ring-2 focus:ring-indigo-500 transition-all font-medium text-foreground"
                         />
                     </div>
-                    <select 
-                        v-model="category"
-                        class="bg-accent/50 border-none rounded-xl text-sm px-4 py-2 focus:ring-2 focus:ring-indigo-500 transition-all font-medium text-foreground"
+                    <Link 
+                        :href="route('expenses.index')"
+                        class="inline-flex items-center gap-2 px-4 py-2 text-sm font-bold bg-indigo-600 text-white rounded-xl shadow-lg shadow-indigo-600/20 hover:scale-105 transition-all"
                     >
-                        <option value="">All Categories</option>
-                        <option v-for="c in categoryBreakdown" :key="c.category" :value="c.category">
-                            {{ c.category }}
-                        </option>
-                    </select>
+                        View All
+                        <ArrowRight class="w-4 h-4" />
+                    </Link>
                 </div>
             </div>
 
             <div class="overflow-x-auto">
-                <table class="w-full text-left">
+                <table class="w-full text-left font-medium">
                     <thead>
                         <tr class="bg-indigo-500/5 text-muted-foreground text-xs font-bold uppercase tracking-wider">
                             <th class="px-6 py-4">Status</th>
@@ -412,8 +443,8 @@ const exportData = () => {
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-border">
-                        <tr v-for="expense in expenses.data" :key="expense.id" class="hover:bg-accent/30 transition-colors group">
-                            <td class="px-6 py-4">
+                        <tr v-for="expense in expenses" :key="expense.id" class="hover:bg-accent/30 transition-colors group">
+                            <td class="px-6 py-4 whitespace-nowrap">
                                 <span 
                                     :class="[
                                         'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold',
@@ -430,42 +461,25 @@ const exportData = () => {
                                     <span class="text-xs text-muted-foreground">{{ expense.category }} • {{ expense.account }}</span>
                                 </div>
                             </td>
-                            <td class="px-6 py-4 text-sm text-foreground/80">
+                            <td class="px-6 py-4 text-sm text-foreground/80 whitespace-nowrap">
                                 {{ formatDate(expense.date) }}
                             </td>
-                            <td class="px-6 py-4 text-right">
+                            <td class="px-6 py-4 text-right whitespace-nowrap">
                                 <span :class="['font-mono font-bold', expense.type === 'Expense' ? 'text-foreground' : 'text-emerald-500']">
                                     {{ expense.type === 'Expense' ? '-' : '+' }}{{ formatCurrency(expense.amount) }}
                                 </span>
                             </td>
                         </tr>
-                        <tr v-if="expenses.data.length === 0">
-                            <td colspan="4" class="px-6 py-12 text-center text-muted-foreground">
-                                No transactions found for the selected filters.
+                        <tr v-if="expenses.length === 0">
+                            <td colspan="4" class="px-6 py-24 text-center">
+                                <div class="flex flex-col items-center justify-center space-y-3">
+                                    <Filter class="w-12 h-12 text-muted-foreground/30" />
+                                    <p class="text-muted-foreground">No transactions found for the selected period.</p>
+                                </div>
                             </td>
                         </tr>
                     </tbody>
                 </table>
-            </div>
-
-            <!-- Pagination -->
-            <div class="p-6 border-t border-border flex items-center justify-between">
-                <span class="text-xs font-medium text-muted-foreground">
-                    Showing {{ expenses.from }}-{{ expenses.to }} of {{ expenses.total }}
-                </span>
-                <div class="flex items-center gap-2">
-                    <Link
-                        v-for="link in expenses.links"
-                        :key="link.label"
-                        :href="link.url || '#'"
-                        v-html="link.label"
-                        :class="[
-                            'px-4 py-2 border rounded-xl text-xs font-bold transition-all',
-                            link.active ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-600/30' : 'bg-card hover:bg-accent border-border text-muted-foreground',
-                            !link.url ? 'opacity-50 cursor-not-allowed hidden' : ''
-                        ]"
-                    />
-                </div>
             </div>
         </div>
     </div>
