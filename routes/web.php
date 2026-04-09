@@ -12,6 +12,8 @@ use App\Http\Controllers\ExpenseController;
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [ExpenseController::class, 'index'])->name('dashboard');
     Route::get('expenses', [ExpenseController::class, 'history'])->name('expenses.index');
+    Route::post('expenses', [ExpenseController::class, 'store'])->name('expenses.store');
+    Route::delete('expenses/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
     
     Route::inertia('reports', 'Reports')->name('reports');
     Route::inertia('analysis', 'Analysis')->name('analysis');

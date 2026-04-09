@@ -11,8 +11,6 @@ class Expense extends Model
     use HasFactory;
 
     protected $fillable = [
-        'account',
-        'category',
         'account_id',
         'category_id',
         'currency',
@@ -24,7 +22,6 @@ class Expense extends Model
         'date',
         'transfer',
         'payee',
-        'labels',
     ];
 
     protected $casts = [

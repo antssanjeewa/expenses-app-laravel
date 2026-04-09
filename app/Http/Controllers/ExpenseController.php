@@ -183,4 +183,32 @@ class ExpenseController extends Controller
             'accounts' => Account::all(),
         ]);
     }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'account_id' => 'required|exists:accounts,id',
+            'category_id' => 'required|exists:categories,id',
+            'amount' => 'required|numeric|min:0.01',
+            'type' => 'required|in:Expense,Income',
+            'note' => 'nullable|string|max:255',
+            'date' => 'required|date',
+            'payment_type' => 'required|string',
+            'currency' => 'nullable|string|max:3',
+        ]);
+
+        $validated['currency'] = $validated['currency'] ?? 'LKR';
+        $validated['ref_currency_amount'] = $validated['amount'];
+
+        Expense::create($validated);
+
+        return back();
+    }
+
+    public function destroy(Expense $expense)
+    {
+        $expense->delete();
+
+        return back();
+    }
 }
