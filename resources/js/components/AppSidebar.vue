@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
-import { BookOpen, FolderGit2, LayoutGrid } from 'lucide-vue-next';
+import { Link, router } from '@inertiajs/vue3';
+import { ReceiptText, LayoutGrid, FileChartPie, BarChart3, Settings, LogOut } from 'lucide-vue-next';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -14,8 +14,15 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
+import { dashboard, logout } from '@/routes';
+import { edit as editProfile } from '@/routes/profile';
 import type { NavItem } from '@/types';
+
+const handleLogout = () => {
+    router.post(logout(), {}, {
+        onFinish: () => router.flushAll(),
+    });
+};
 
 const mainNavItems: NavItem[] = [
     {
@@ -23,20 +30,24 @@ const mainNavItems: NavItem[] = [
         href: dashboard(),
         icon: LayoutGrid,
     },
+    {
+        title: 'Transactions',
+        href: route('expenses.index'),
+        icon: ReceiptText,
+    },
+    {
+        title: 'Reports',
+        href: route('reports'),
+        icon: FileChartPie,
+    },
+    {
+        title: 'Analysis',
+        href: route('analysis'),
+        icon: BarChart3,
+    },
 ];
 
-const footerNavItems: NavItem[] = [
-    {
-        title: 'Repository',
-        href: 'https://github.com/laravel/vue-starter-kit',
-        icon: FolderGit2,
-    },
-    {
-        title: 'Documentation',
-        href: 'https://laravel.com/docs/starter-kits#vue',
-        icon: BookOpen,
-    },
-];
+const footerNavItems: NavItem[] = [];
 </script>
 
 <template>
@@ -58,7 +69,24 @@ const footerNavItems: NavItem[] = [
         </SidebarContent>
 
         <SidebarFooter>
-            <NavFooter :items="footerNavItems" />
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton tooltip="Settings" as-child>
+                        <Link :href="editProfile()">
+                            <Settings class="h-4 w-4" />
+                            <span>Settings</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                    <SidebarMenuButton @click="handleLogout" tooltip="Log out" as-child>
+                        <button class="w-full text-left">
+                            <LogOut class="h-4 w-4" />
+                            <span>Log out</span>
+                        </button>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
             <NavUser />
         </SidebarFooter>
     </Sidebar>
