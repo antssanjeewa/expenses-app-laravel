@@ -2,7 +2,7 @@
 import { Head } from "@inertiajs/vue3";
 import { ArrowDownCircle, ArrowUpCircle, Wallet } from "lucide-vue-next";
 
-import type { DashboardFilters, DashboardStats } from "@/types/pages";
+import type { Filters, DashboardStats } from "@/types/pages";
 import PeriodNavigation from "@/components/PeriodNavigation.vue";
 import StatCard from "@/components/StatCard.vue";
 import ChartSection from "./ChartSection.vue";
@@ -11,7 +11,7 @@ import { usePeriodNavigation } from "@/composables/usePeriodNavigation";
 
 interface Props {
   stats: DashboardStats;
-  filters: DashboardFilters;
+  filters: Filters;
 }
 const props = defineProps<Props>();
 

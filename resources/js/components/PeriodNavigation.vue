@@ -50,7 +50,7 @@ const props = defineProps<Props>();
       :class="[
         'rounded-lg px-4 py-1.5 text-xs font-bold capitalize transition-all',
         props.period === p
-          ? 'bg-indigo-600 text-white shadow-lg'
+          ? 'bg-indigo-600 text-white shadow-lg hover:bg-indigo-800'
           : 'text-muted-foreground hover:text-foreground',
       ]"
     >

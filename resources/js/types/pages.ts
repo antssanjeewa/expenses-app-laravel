@@ -46,8 +46,10 @@ export interface DashboardStats {
     };
 }
 
-export interface DashboardFilters {
-    date: string;
-    period: string;
-    search: string;
+export interface Filters {
+    date?: string;
+    period?: string;
+    search?: string;
+    category?: string;
+    account?: string;
 }

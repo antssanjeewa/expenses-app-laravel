@@ -36,14 +36,14 @@ class ExpenseService
     /**
      * Get expenses for pagination
      */
-    public function getPaginatedExpenses(array $filters, int $perPage = 20)
+    public function getPaginatedExpenses(array $filters, int $perPage = 10)
     {
         $query = Expense::query()
             ->with(['accountRelation', 'categoryRelation']);
 
         $this->applyFilters($query, $filters);
 
-        $expenses = $query->orderByDesc('date')->paginate($perPage);
+        $expenses = $query->orderByDesc('date')->paginate($perPage)->withQueryString();
 
         // Transform for frontend compatibility
         $expenses->getCollection()->transform(function ($expense) {
