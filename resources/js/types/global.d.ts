@@ -1,5 +1,5 @@
+import type { route as ziggyRoute } from 'ziggy-js';
 import type { Auth } from '@/types/auth';
-import { route as ziggyRoute } from 'ziggy-js';
 
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {
