@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
 import { Plus, Pencil, Trash2, Tag, Utensils, Car, ShoppingBag, Home, Zap, Heart, Coffee } from 'lucide-vue-next';
+import { ref } from 'vue';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { 
     Dialog, 
     DialogContent, 
@@ -12,6 +10,8 @@ import {
     DialogTitle, 
     DialogFooter 
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,

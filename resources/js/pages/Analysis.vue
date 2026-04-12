@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { computed } from 'vue';
-import { 
-    TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight,
-    Wallet, PiggyBank, BarChart3, Calendar, ChevronLeft, ChevronRight
-} from 'lucide-vue-next';
 import {
     Chart as ChartJS,
     Title, Tooltip, Legend, ArcElement,
     CategoryScale, LinearScale,
     PointElement, LineElement, BarElement, Filler
 } from 'chart.js';
+import { 
+    TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight,
+    Wallet, PiggyBank, BarChart3, Calendar, ChevronLeft, ChevronRight
+} from 'lucide-vue-next';
+import { computed } from 'vue';
 import { Bar, Doughnut, Line } from 'vue-chartjs';
 
 ChartJS.register(
@@ -114,6 +114,7 @@ const dayOfWeekChart = computed(() => ({
         label: 'Avg Spending',
         backgroundColor: props.dayOfWeekPattern.map((_, i) => {
             const colors = ['#f43f5e', '#f59e0b', '#10b981', '#6366f1', '#8b5cf6', '#ec4899', '#ef4444'];
+
             return colors[i % colors.length];
         }),
         data: props.dayOfWeekPattern.map(d => d.avg_amount),
