@@ -22,6 +22,14 @@ class AnalysisController extends Controller
 
         return Inertia::render('Analysis', $analysisData);
     }
+    public function report(Request $request): Response
+    {
+        $anchorDate = $request->filled('date') ? Carbon::parse($request->date) : Carbon::now();
+
+        $analysisData = $this->expenseService->getAnalysisData($anchorDate);
+
+        return Inertia::render('Reports', $analysisData);
+    }
 
     public function pdf(Request $request)
     {

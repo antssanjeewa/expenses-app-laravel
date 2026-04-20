@@ -19,7 +19,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('expenses/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
     Route::post('expenses/import', [ExpenseController::class, 'import'])->name('expenses.import');
     
-    Route::get('reports', [AnalysisController::class, 'index'])->name('reports');
+
+    Route::get('reports', [AnalysisController::class, 'report'])->name('reports');
     Route::get('reports/pdf', [AnalysisController::class, 'pdf'])->name('reports.pdf');
     Route::get('analysis', [AnalysisController::class, 'index'])->name('analysis');
 });
